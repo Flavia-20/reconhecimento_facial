@@ -1,0 +1,81 @@
+# Copyright 2021 The MediaPipe Authors.
+    #
+    # Licensed under the Apache License, Version 2.0 (the "License");
+    # you may not use this file except in compliance with the License.
+    # You may obtain a copy of the License at
+    #
+    #      http://www.apache.org/licenses/LICENSE-2.0
+    #
+    # Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+"""MediaPipe Face Detection."""
+
+import enum
+from typing import NamedTuple, Union
+
+import numpy as np
+from mediapipe.framework.formats import detection_pb2
+from mediapipe.framework.formats import location_data_pb2
+from mediapipe.modules.face_detection import face_detection_pb2
+from mediapipe.python.solution_base import SolutionBase
+
+_SHORT_RANGE_GRAPH_FILE_PATH = 'mediapipe/modules/face_detection/face_detection_short_range_cpu.binarypb'
+_FULL_RANGE_GRAPH_FILE_PATH = 'mediapipe/modules/face_detection/face_detection_full_range_cpu.binarypb'
+
+
+def get_key_point(
+    detection: detection_pb2.Detection, key_point_enum: 'FaceKeyPoint'
+) -> Union[None, location_data_pb2.LocationData.RelativeKeypoint]:
+    """A convenience method to return a face key point by the FaceKeyPoint type.
+
+    Args:
+    detection: A detection proto message that contains face key points.
+    key_point_enum: A FaceKeyPoint type.
+
+    Returns:
+    A RelativeKeypoint proto message.
+    """
+    if not detection or not detection.location_data:
+        return None
+    return detection.location_data.relative_keypoints[key_point_enum]
+
+
+class FaceKeyPoint(enum.IntEnum):
+    """The enum type of the six face detection key points."""
+    RIGHT_EYE = 0
+    LEFT_EYE = 1
+    NOSE_TIP = 2
+    MOUTH_CENTER = 3
+    RIGHT_EAR_TRAGION = 4
+    LEFT_EAR_TRAGION = 5
+
+
+class FaceDetection(SolutionBase):
+    """MediaPipe Face Detection.
+
+    MediaPipe Face Detection processes an RGB image and returns a list of the
+    detected face location data.
+
+    Please refer to
+    https://solutions.mediapipe.dev/face_detection#python-solution-api
+    for usage examples.
+    """
+
+    def __init__(self, min_detection_confidence=0.5, model_selection=0):
+
+        binary_graph_path = _FULL_RANGE_GRAPH_FILE_PATH if model_selection == 1 else _SHORT_RANGE_GRAPH_FILE_PATH
+
+    super().__init__(
+        binary_graph_path=binary_graph_path,
+        graph_options=self.create_graph_options(
+            face_detection_pb2.FaceDetectionOptions(), {
+                'min_score_thresh': min_detection_confidence,
+            }),
+        outputs=['detections'])
+
+    def process(self, image: np.ndarray) -> NamedTuple:
+
+        return super().process(input_data={'image': image})
